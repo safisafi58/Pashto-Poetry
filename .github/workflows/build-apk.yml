@@ -26,6 +26,25 @@ jobs:
           cache: true
       - name: Generate Android project files
         run: flutter create --platforms=android --org com.pashto.poetry --project-name pashto_poetry .
+      - name: Use Java Android launcher (no Kotlin app source)
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          matches = list(Path("android/app/src/main").rglob("MainActivity.kt"))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one generated MainActivity.kt, found {len(matches)}")
+          kt = matches[0]
+          source = kt.read_text()
+          match = re.search(r"^package\\s+([A-Za-z0-9_.]+)", source, re.M)
+          if not match:
+              raise SystemExit("Could not read generated MainActivity package")
+          package = match.group(1)
+          java = kt.with_suffix(".java")
+          java.write_text(f"package {package};\\n\\nimport io.flutter.embedding.android.FlutterActivity;\\n\\npublic class MainActivity extends FlutterActivity {{\\n}}\\n")
+          kt.unlink()
+          print(f"Replaced {kt} with Java launcher {java}. App features remain Flutter/Dart.")
+          PY
       - name: Set compatible Kotlin Gradle plugin
         run: |
           python3 - <<'PY'
