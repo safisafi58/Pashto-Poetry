@@ -30,18 +30,29 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           matches = list(Path("android/app/src/main").rglob("MainActivity.kt"))
           if len(matches) != 1:
               raise SystemExit(f"Expected one generated MainActivity.kt, found {len(matches)}")
           kt = matches[0]
-          source = kt.read_text()
-          match = re.search(r"^package\\s+([A-Za-z0-9_.]+)", source, re.M)
-          if not match:
+          package = None
+          for line in kt.read_text().splitlines():
+              stripped = line.strip()
+              if stripped.startswith("package "):
+                  package = stripped[len("package "):].strip()
+                  break
+          if not package:
               raise SystemExit("Could not read generated MainActivity package")
-          package = match.group(1)
           java = kt.with_suffix(".java")
-          java.write_text(f"package {package};\\n\\nimport io.flutter.embedding.android.FlutterActivity;\\n\\npublic class MainActivity extends FlutterActivity {{\\n}}\\n")
+          java_source = "\n".join([
+              f"package {package};",
+              "",
+              "import io.flutter.embedding.android.FlutterActivity;",
+              "",
+              "public class MainActivity extends FlutterActivity {",
+              "}",
+              ""
+          ])
+          java.write_text(java_source)
           kt.unlink()
           print(f"Replaced {kt} with Java launcher {java}. App features remain Flutter/Dart.")
           PY
