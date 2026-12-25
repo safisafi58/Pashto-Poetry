@@ -71,7 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: ChoiceChip(
                               label: Text(item),
                               selected: _category == item,
-                              selectedColor: AppTheme.pink.withValues(alpha: .22),
+                              selectedColor: AppTheme.pink.withOpacity(.22),
                               onSelected: (_) => setState(() => _category = item),
                             ),
                           ))
