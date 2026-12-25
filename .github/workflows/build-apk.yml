@@ -34,14 +34,45 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
+
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          s = s.replace('namespace "com.example.pashto_poetry"', 'namespace "com.pashto.poetry.safi"')
-          s = s.replace('applicationId "com.example.pashto_poetry"', 'applicationId "com.pashto.poetry.safi"')
-          s = s.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 24')
+
+          s, ns_count = re.subn(
+              r'(?m)^(\s*)namespace\s*(?:=\s*)?.*$',
+              r'\1namespace = "com.pashto.poetry.safi"',
+              s,
+              count=1
+          )
+          s, app_count = re.subn(
+              r'(?m)^(\s*)applicationId\s*(?:=\s*)?.*$',
+              r'\1applicationId = "com.pashto.poetry.safi"',
+              s,
+              count=1
+          )
+          s, sdk_count = re.subn(
+              r'(?m)^(\s*)minSdkVersion\s+.*$',
+              r'\1minSdkVersion 24',
+              s,
+              count=1
+          )
+          if sdk_count == 0:
+              s, sdk_count = re.subn(
+                  r'(?m)^(\s*)minSdk\s*=\s*.*$',
+                  r'\1minSdk = 24',
+                  s,
+                  count=1
+              )
+
+          if ns_count != 1 or app_count != 1 or sdk_count != 1:
+              raise SystemExit(
+                  f"Gradle config not found: namespace={ns_count}, "
+                  f"applicationId={app_count}, minSdk={sdk_count}"
+              )
+
           p.write_text(s)
-          if 'applicationId "com.pashto.poetry.safi"' not in s:
-              raise SystemExit("Could not configure Android applicationId")
+          print("Android package and minSdk configured successfully.")
           PY
 
       - name: Install Flutter dependencies
