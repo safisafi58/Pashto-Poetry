@@ -26,6 +26,25 @@ jobs:
           cache: true
       - name: Generate Android project files
         run: flutter create --platforms=android --org com.pashto.poetry --project-name pashto_poetry .
+      - name: Set compatible Kotlin Gradle plugin
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/settings.gradle")
+          lines = p.read_text().splitlines()
+          found = False
+          for i, line in enumerate(lines):
+              if 'id "org.jetbrains.kotlin.android"' in line or "id 'org.jetbrains.kotlin.android'" in line:
+                  indent = line[:len(line) - len(line.lstrip())]
+                  lines[i] = indent + 'id "org.jetbrains.kotlin.android" version "1.9.24" apply false'
+                  found = True
+                  break
+          if not found:
+              print(p.read_text())
+              raise SystemExit("Kotlin Gradle plugin declaration not found")
+          p.write_text("\n".join(lines) + "\n")
+          print("Kotlin Gradle plugin set to 1.9.24.")
+          PY
       - name: Remove generated placeholder test
         run: rm -f test/widget_test.dart
       - name: Configure Android package and minimum SDK
