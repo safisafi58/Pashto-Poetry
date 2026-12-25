@@ -32,7 +32,7 @@ class AppTheme {
         centerTitle: false,
       ),
       cardTheme: CardTheme(
-        color: isDark ? const Color(0xFF2B2030) : Colors.white.withValues(alpha: .82),
+        color: isDark ? const Color(0xFF2B2030) : Colors.white.withOpacity(.82),
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
