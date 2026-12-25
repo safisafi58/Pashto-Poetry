@@ -13,80 +13,55 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.0'
           channel: stable
           cache: true
-
       - name: Generate Android project files
         run: flutter create --platforms=android --org com.pashto.poetry --project-name pashto_poetry .
-
       - name: Remove generated placeholder test
         run: rm -f test/widget_test.dart
-
       - name: Configure Android package and minimum SDK
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-
           p = Path("android/app/build.gradle")
-          s = p.read_text()
-
-          s, ns_count = re.subn(
-              r'(?m)^(\\s*)namespace\\s*(?:=\\s*)?.*$',
-              r'\\1namespace = "com.pashto.poetry.safi"',
-              s,
-              count=1
-          )
-          s, app_count = re.subn(
-              r'(?m)^(\\s*)applicationId\\s*(?:=\\s*)?.*$',
-              r'\\1applicationId = "com.pashto.poetry.safi"',
-              s,
-              count=1
-          )
-          s, sdk_count = re.subn(
-              r'(?m)^(\\s*)minSdkVersion\\s+.*$',
-              r'\\1minSdkVersion 24',
-              s,
-              count=1
-          )
-          if sdk_count == 0:
-              s, sdk_count = re.subn(
-                  r'(?m)^(\\s*)minSdk\\s*=\\s*.*$',
-                  r'\\1minSdk = 24',
-                  s,
-                  count=1
-              )
-
-          if ns_count != 1 or app_count != 1 or sdk_count != 1:
-              raise SystemExit(
-                  f"Gradle config not found: namespace={ns_count}, "
-                  f"applicationId={app_count}, minSdk={sdk_count}"
-              )
-
-          p.write_text(s)
+          lines = p.read_text().splitlines()
+          found = {"namespace": False, "applicationId": False, "minSdk": False}
+          for i, line in enumerate(lines):
+              stripped = line.strip()
+              indent = line[:len(line) - len(line.lstrip())]
+              if stripped.startswith("namespace "):
+                  lines[i] = indent + 'namespace = "com.pashto.poetry.safi"'
+                  found["namespace"] = True
+              elif stripped.startswith("applicationId "):
+                  lines[i] = indent + 'applicationId = "com.pashto.poetry.safi"'
+                  found["applicationId"] = True
+              elif stripped.startswith("minSdkVersion "):
+                  lines[i] = indent + "minSdkVersion 24"
+                  found["minSdk"] = True
+              elif stripped.startswith("minSdk ="):
+                  lines[i] = indent + "minSdk = 24"
+                  found["minSdk"] = True
+          if not all(found.values()):
+              print(p.read_text())
+              raise SystemExit(f"Could not configure Gradle: {found}")
+          p.write_text("\n".join(lines) + "\n")
           print("Android package and minSdk configured successfully.")
           PY
-
       - name: Install Flutter dependencies
         run: flutter pub get
-
       - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos
-
       - name: Build ARM64 release APK
         run: flutter build apk --release --target-platform android-arm64 --target lib/main.dart
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
